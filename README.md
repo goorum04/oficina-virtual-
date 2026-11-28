@@ -48,6 +48,16 @@ en la actividad. En esas revisiones solo tiene herramientas de correo y de
 crear alertas/tareas; nunca envía ni borra correos. Necesita el Outlook de
 escritorio clásico (el "nuevo Outlook" no se puede automatizar).
 
+## Ningún correo sale sin tu aprobación
+
+Los agentes **nunca envían correos por su cuenta**: las respuestas a
+clientes, los recordatorios de documentación, el estado del trámite y la
+bienvenida a posibles clientes se redactan en francés y se guardan como
+**borrador** en Outlook y en el panel **Para revisar** de la oficina. Solo
+se envía un correo cuando el humano pulsa "Enviar" en ese panel (puede
+editar el texto antes); además el PC debe tener `"allowSendMail": true` en
+el `config.json` del puente, si no tampoco se envía nada aunque se apruebe.
+
 ## Acceso al PC
 
 Con el programa `pc-bridge/` abierto en el PC de la gestoría, todos los
