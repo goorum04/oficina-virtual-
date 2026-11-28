@@ -29,9 +29,8 @@ export async function maybeDailyDigest(): Promise<void> {
 }
 
 export async function buildDigest(since: Date): Promise<string> {
-  const [cases, replies, reviews, spend] = await Promise.all([
+  const [cases, reviews, spend] = await Promise.all([
     db.activityLog.findMany({ where: { type: 'case_run', createdAt: { gte: since }, metadata: { contains: '"running":false' } }, orderBy: { createdAt: 'asc' } }),
-    db.activityLog.findMany({ where: { type: 'auto_reply', createdAt: { gte: since } }, orderBy: { createdAt: 'asc' } }),
     db.activityLog.findMany({ where: { type: 'review', metadata: { contains: '"status":"pending"' } } }),
     db.message.aggregate({ _sum: { costUsd: true }, where: { createdAt: { gte: since } } }),
   ])
@@ -74,7 +73,6 @@ export async function buildDigest(since: Date): Promise<string> {
   out.push('### Lo que hizo el equipo')
   const done: string[] = []
   for (const c of cases) done.push(`- ${c.message}`)
-  if (replies.length) done.push(`- Olga contestó ${replies.length} correo(s) sencillo(s): ${replies.map((r) => r.message.replace(/^.*respondió a /, '')).join('; ')}`)
   out.push(done.length ? done.join('\n') : 'Sin trabajo automático desde el último resumen.')
 
   const usd = Number(spend._sum.costUsd || 0)

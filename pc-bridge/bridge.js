@@ -335,24 +335,6 @@ Remove-Item $tmp -Force
 if ($bytes.Length -gt 3145728) { throw ('Adjunto demasiado grande: ' + $bytes.Length + ' bytes') }
 ConvertTo-Json -Compress -InputObject ([ordered]@{ name = $a.FileName; size = $bytes.Length; base64 = [Convert]::ToBase64String($bytes) })
 `,
-  // Respuesta enviada al remitente de un correo (no a todos), en el mismo
-  // hilo y con la firma de Outlook (.txt de %APPDATA%\Microsoft\Signatures).
-  // Solo si config.json lo permite ("allowSendMail").
-  mail_reply_send: `
-$orig = GetMail $env:BR_REPLY_ID
-$r = $orig.Reply()
-$sig = ''
-$dir = Join-Path $env:APPDATA 'Microsoft\\Signatures'
-if (Test-Path $dir) {
-  $files = @(Get-ChildItem $dir -Filter *.txt | Sort-Object LastWriteTime -Descending)
-  $pick = $files | Where-Object { $_.BaseName -like ('*' + ($env:BR_ACCOUNT -split '@')[0] + '*') } | Select-Object -First 1
-  if (-not $pick) { $pick = $files | Select-Object -First 1 }
-  if ($pick) { $sig = Get-Content $pick.FullName -Raw -Encoding Default }
-}
-$r.Body = $env:BR_BODY + $(if ($sig) { "\r\n\r\n" + $sig } else { '' }) + "\r\n\r\n" + $r.Body
-$r.Send()
-ConvertTo-Json -Compress -InputObject ('Respuesta enviada a ' + $orig.SenderName + ': ' + $orig.Subject)
-`,
   // Borrador en Outlook (respuesta a un correo o nuevo). Solo se guarda en
   // Borradores: nunca se envía.
   mail_draft: `
@@ -370,8 +352,9 @@ if ($env:BR_REPLY_ID) {
 $d.Save()
 ConvertTo-Json -Compress -InputObject ([ordered]@{ mensaje = ('Borrador guardado en Outlook (sin enviar): ' + $d.Subject); id = $d.EntryID })
 `,
-  // Enviar un borrador aprobado en el panel "Para revisar" con el texto
-  // final (el humano puede haberlo cambiado). Si era respuesta a un correo,
+  // ÚNICA orden que envía un correo: un borrador que el humano ha aprobado
+  // en el panel "Para revisar", con el texto final (puede haberlo cambiado).
+  // Ningún agente la usa por su cuenta. Si era respuesta a un correo,
   // se responde de nuevo a ese correo (con la firma y el hilo citado) y se
   // borra el borrador; si era un correo nuevo, se envía el propio borrador.
   mail_send_draft: `
@@ -560,11 +543,6 @@ Object.assign(handlers, {
   mail_attachment({ id, indice, cuenta }) {
     return runOutlook('mail_attachment', { BR_ID: String(id || ''), BR_INDEX: String(Number(indice) || 1), BR_ACCOUNT: cuenta ? String(cuenta) : '' })
   },
-  mail_reply_send({ responderA, texto, cuenta }) {
-    if (!cfg.allowSendMail) throw new Error('Este PC no permite enviar correos ("allowSendMail": false en config.json): se deja como borrador')
-    if (!responderA || !String(texto || '').trim()) throw new Error('Falta el correo al que responder o el texto')
-    return runOutlook('mail_reply_send', { BR_ACCOUNT: cuenta ? String(cuenta) : '', BR_REPLY_ID: String(responderA), BR_BODY: String(texto) })
-  },
   mail_draft({ para, asunto, texto, responderA, cuenta }) {
     if (!String(texto || '').trim()) throw new Error('El borrador está vacío')
     return runOutlook('mail_draft', {
@@ -625,7 +603,6 @@ function describe(cmd) {
     case 'mail_accounts': return 'CORREO: ver cuentas de Outlook'
     case 'mail_search': return `CORREO: buscar ${[].concat(p.terminos || []).join(', ')}`
     case 'mail_attachment': return `CORREO: abrir adjunto ${p.indice || 1}`
-    case 'mail_reply_send': return 'CORREO: ENVIAR respuesta a un cliente'
     case 'mail_draft': return `CORREO: guardar borrador "${p.asunto || 'respuesta'}" (sin enviar)`
     case 'mail_categorize': return `CORREO: clasificar como ${p.categoria}`
     case 'mail_move': return `CORREO: mover a ${p.carpeta}`
@@ -663,7 +640,7 @@ async function runCommand(cmd) {
 
 async function main() {
   log(`Puente conectado a ${cfg.officeUrl}`)
-  log(`Acceso: ${cfg.roots.length ? cfg.roots.join(', ') : 'todo el PC'} · comandos ${cfg.allowCommands ? 'PERMITIDOS' : 'desactivados'} · envío de respuestas ${cfg.allowSendMail ? 'PERMITIDO' : 'desactivado'}`)
+  log(`Acceso: ${cfg.roots.length ? cfg.roots.join(', ') : 'todo el PC'} · comandos ${cfg.allowCommands ? 'PERMITIDOS' : 'desactivados'} · envío de borradores aprobados ${cfg.allowSendMail ? 'PERMITIDO' : 'desactivado'}`)
   log('Deja esta ventana abierta mientras quieras que los agentes puedan usar el PC. Ctrl+C para cortar el acceso.')
   let failures = 0
   while (true) {

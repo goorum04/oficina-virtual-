@@ -27,6 +27,10 @@ comandos.
    - `officeUrl`: la dirección de la Oficina Virtual.
    - `token`: el mismo valor que `PC_BRIDGE_TOKEN`.
    - `allowCommands`: `true` deja ejecutar comandos; `false` solo archivos.
+   - `allowSendMail`: `true` permite que Outlook envíe un borrador cuando
+     TÚ lo apruebas en "Para revisar" de la oficina; `false` no envía
+     nada nunca. Ningún agente envía correos por su cuenta en ningún caso:
+     todo lo que redactan queda en Borradores de Outlook.
    - `roots`: carpetas a las que se limita el acceso, p.ej.
      `["C:\\GestoriaAD\\Clientes"]`. Vacío (`[]`) = todo el PC.
 4. Doble clic en `oficina-pc-bridge-win.exe`. Déjalo abierto.
